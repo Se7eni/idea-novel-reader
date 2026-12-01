@@ -163,7 +163,7 @@ gradle publishPlugin
 - **插件页**：https://plugins.jetbrains.com/plugin/36457-se7eni-novel-reader
 - **首发版本**：1.0.20（网页手动上传，已提交审核，最多 2 个工作日）
 - **vendor**：ideanovel（Non-trader）
-- **插件名**：Se7eni Novel Reader
+- **插件名**：Moyu Reader
 
 ### 命名与描述的四条硬规则（踩坑记录）
 

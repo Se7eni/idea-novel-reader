@@ -1,11 +1,11 @@
-# Se7eni Novel Reader
+# Moyu Reader
 
 一款在 JetBrains IDE 侧边栏里看小说的插件：支持本地 txt 与网络小说，带章节目录、进度记忆和一键隐身。
 
 [![JetBrains Marketplace](https://img.shields.io/badge/JetBrains_Marketplace-Se7eni_Novel_Reader-000000?logo=jetbrains)](https://plugins.jetbrains.com/plugin/36457-se7eni-novel-reader)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-> 已在 JetBrains Marketplace 上架（pluginId `36457`），审核通过后可直接在 **Settings → Plugins → Marketplace** 搜索 `Se7eni Novel Reader` 安装。
+> 已在 JetBrains Marketplace 上架（pluginId `36457`），审核通过后可直接在 **Settings → Plugins → Marketplace** 搜索 `Moyu Reader` 安装。
 > 审核期间或离线环境，用下面的「从磁盘安装」即可。
 
 ## 功能
@@ -177,7 +177,7 @@ public final class Chapter0003 {
 
 ### 方式一：Marketplace 安装（推荐）
 
-**Settings → Plugins → Marketplace**，搜索 `Se7eni Novel Reader`，点 **Install** 后重启 IDE。
+**Settings → Plugins → Marketplace**，搜索 `Moyu Reader`，点 **Install** 后重启 IDE。
 
 插件页：<https://plugins.jetbrains.com/plugin/36457-se7eni-novel-reader>
 
