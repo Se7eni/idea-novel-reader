@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.39</version>
+    <version>1.0.40</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,7 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
-        <li>1.0.39 插件更名为 Moyu Reader（原 Se7eni Novel Reader）。插件 id 不变，已安装用户可直接升级</li>
+        <li>1.0.40 全面更名为 Moyu Reader：插件名、工具窗标题、设置面板名、状态栏前缀都改了。插件 id 不变，已安装用户可直接升级</li>
         <li>1.0.38 新增插件图标（深蓝底 + 翻开的书 + 橙色代码符号），插件市场和 IDE 列表不再显示默认灰色图标</li>
         <li>1.0.36 在线阅读增强：支持正文 Base64 藏在 JS 里的站点（biqugen 这类，之前整章会被当成空的）；正文容器补充识别 word_read、无 id/class 的 article 标签。多站点实测：速读谷、biqugen + 3 种典型结构</li>
         <li>1.0.35 修复在线阅读：按正文容器提取，导航菜单、面包屑、「相关小说」、站点广告不再混进正文；一章分多页时自动顺着「下一页」把后面几页拼上（最多 8 页）。已在速读谷实测</li>
@@ -76,7 +76,7 @@
     <idea-version since-build="242"/>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="摸鱼小说"
+        <toolWindow id="Moyu Reader"
                     secondary="true"
                     anchor="right"
                     icon="/icons/novel.svg"
@@ -88,7 +88,7 @@
         <applicationConfigurable parentId="tools"
                                  instance="com.github.ideanovel.settings.NovelSettingsConfigurable"
                                  id="com.github.ideanovel.settings"
-                                 displayName="摸鱼小说"/>
+                                 displayName="Moyu Reader"/>
 
         <notificationGroup id="Idea Novel Reader"
                           displayType="BALLOON"/>

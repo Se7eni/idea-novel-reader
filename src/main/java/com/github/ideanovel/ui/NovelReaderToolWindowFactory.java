@@ -9,11 +9,11 @@ import com.intellij.ui.content.ContentFactory;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * 右侧「摸鱼小说」工具窗。
+ * 右侧「Moyu Reader」工具窗。
  */
 public class NovelReaderToolWindowFactory implements ToolWindowFactory, DumbAware {
 
-    public static final String TOOL_WINDOW_ID = "摸鱼小说";
+    public static final String TOOL_WINDOW_ID = "Moyu Reader";
 
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {

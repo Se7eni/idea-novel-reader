@@ -18,7 +18,7 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 
 /**
- * Settings > Tools > 摸鱼小说。
+ * Settings > Tools > Moyu Reader。
  * 用原生 Swing 手写布局，不依赖 IntelliJ 的 UI DSL，省去版本兼容问题。
  */
 public class NovelSettingsConfigurable implements SearchableConfigurable {
@@ -56,7 +56,7 @@ public class NovelSettingsConfigurable implements SearchableConfigurable {
 
     @Override
     public @NotNull String getDisplayName() {
-        return "摸鱼小说";
+        return "Moyu Reader";
     }
 
     @Override

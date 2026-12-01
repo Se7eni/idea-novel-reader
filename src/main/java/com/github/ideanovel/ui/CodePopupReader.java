@@ -145,7 +145,7 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
         NovelSettingsState settings = NovelSettingsState.getInstance();
         int last = settings == null ? 5 : Math.max(1, settings.popupAutoSeconds);
         String input = Messages.showInputDialog(project,
-                "自动换句间隔（秒）：", "摸鱼小说 · 代码弹出框",
+                "自动换句间隔（秒）：", "Moyu Reader · 代码弹出框",
                 Messages.getQuestionIcon(), String.valueOf(last), positiveIntValidator());
         if (input == null) {
             return -1;
@@ -262,7 +262,7 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
         Book book = service.getBook();
         if (book == null) {
             jumpToEndPending = false;
-            content.setPlaceholder("还没有打开小说。先在「摸鱼小说」窗口里打开一本，再按 Alt+Shift+N。");
+            content.setPlaceholder("还没有打开小说。先在「Moyu Reader」窗口里打开一本，再按 Alt+Shift+N。");
             return;
         }
         String text = service.currentText();

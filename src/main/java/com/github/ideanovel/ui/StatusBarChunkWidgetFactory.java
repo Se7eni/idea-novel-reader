@@ -57,7 +57,7 @@ public final class StatusBarChunkWidgetFactory implements StatusBarWidgetFactory
 
     @Override
     public @NotNull String getDisplayName() {
-        return "摸鱼小说：状态栏阅读";
+        return "Moyu Reader：状态栏阅读";
     }
 
     @Override
@@ -114,7 +114,7 @@ public final class StatusBarChunkWidgetFactory implements StatusBarWidgetFactory
             // 状态栏字号跟 UI 走，只保证别比状态栏其他文字大
             Font base = label.getFont();
             label.setFont(base.deriveFont((float) Math.max(11, base.getSize() - 1)));
-            label.setToolTipText("摸鱼小说 · 小键盘 + / - 翻段，点击打开阅读窗口");
+            label.setToolTipText("Moyu Reader · 小键盘 + / - 翻段，点击打开阅读窗口");
             // 点击打开侧边栏工具窗：从状态栏到「正经读」只要一下
             label.addMouseListener(new MouseAdapter() {
                 @Override
@@ -127,7 +127,7 @@ public final class StatusBarChunkWidgetFactory implements StatusBarWidgetFactory
 
         private void openToolWindow() {
             try {
-                var toolWindow = ToolWindowManager.getInstance(project).getToolWindow("摸鱼小说");
+                var toolWindow = ToolWindowManager.getInstance(project).getToolWindow("Moyu Reader");
                 if (toolWindow != null) {
                     toolWindow.show();
                 }
@@ -158,12 +158,12 @@ public final class StatusBarChunkWidgetFactory implements StatusBarWidgetFactory
             NovelReaderService service = NovelReaderService.getInstance();
             Book book = service.getBook();
             if (book == null) {
-                label.setText("摸鱼小说 · 未打开");
-                label.setToolTipText("点击打开阅读窗口，或 Tools > 摸鱼小说");
+                label.setText("Moyu Reader · 未打开");
+                label.setToolTipText("点击打开阅读窗口，或 Tools > Moyu Reader");
                 return;
             }
             if (!contentReady) {
-                label.setText("摸鱼小说 · 加载中…");
+                label.setText("Moyu Reader · 加载中…");
             } else {
                 label.setText(cursor.display());
             }

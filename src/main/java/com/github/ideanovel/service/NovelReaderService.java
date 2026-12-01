@@ -354,7 +354,7 @@ public final class NovelReaderService {
     private static void notify(String message, NotificationType type) {
         try {
             NotificationGroup group = NotificationGroupManager.getInstance().getNotificationGroup(GROUP_ID);
-            Notifications.Bus.notify(group.createNotification("摸鱼小说", message, type));
+            Notifications.Bus.notify(group.createNotification("Moyu Reader", message, type));
         } catch (Exception e) {
             LOG.warn("通知发送失败: " + message, e);
         }
