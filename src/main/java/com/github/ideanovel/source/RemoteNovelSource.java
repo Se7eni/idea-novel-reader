@@ -93,9 +93,30 @@ public class RemoteNovelSource implements NovelSource {
         return book;
     }
 
-    /** 拉取单个章节的正文 */
+    /**
+     * 拉取单个章节的正文。
+     *
+     * <p>不少站点一章会拆成好几页（页面底部有「下一页」），只抓第一页会缺半章。
+     * 这里顺着「下一页」往下抓，最多 8 页：
+     * <ul>
+     *   <li>用 visited 去重，站点把「下一页」指回第一章也不会死循环</li>
+     *   <li>后续页正文为空就停（多半是广告页/错误页）</li>
+     * </ul>
+     */
     public String loadChapterBody(String url) throws Exception {
-        return HtmlTextExtractor.toText(fetch(url));
+        StringBuilder body = new StringBuilder();
+        Set<String> visited = new LinkedHashSet<>();
+        String current = url;
+        for (int page = 0; page < 8 && current != null && visited.add(current); page++) {
+            String html = fetch(current);
+            String text = HtmlTextExtractor.toText(html);
+            if (text.isBlank() && page > 0) {
+                break;
+            }
+            body.append(text);
+            current = HtmlTextExtractor.findNextPageUrl(html, current);
+        }
+        return body.toString().trim();
     }
 
     private String fetch(String url) throws Exception {

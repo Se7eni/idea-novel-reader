@@ -15,7 +15,17 @@ public final class HtmlTextExtractor {
     private static final String[] NOISE = {
             "上一章", "下一章", "返回目录", "目录", "加入书签", "推荐票", "手机阅读",
             "本章未完", "点击阅读", "小说", "首页", "书架", "登录", "注册", "举报",
-            "版权", "Copyright", "copyright", "请记住", "最新网址"
+            "版权", "Copyright", "copyright", "请记住", "最新网址",
+            // 站点导航 / 推荐区：真实站点上抓进来过，整行匹配才丢，避免误杀正文里的词
+            "菜单", "收起", "排行榜", "最新更新", "阅读记录", "网站换肤", "设置",
+            "相关小说", "推荐阅读", "猜你喜欢", "热门推荐", "全部", "更多",
+            "上一页", "下一页", "章节目录", "返回书页", "章节列表"
+    };
+
+    /** 「下一页」的几种写法（比较前会去掉空白，这里都写紧凑形式） */
+    private static final String[] NEXT_PAGE_TEXTS = {
+            "下一页", "下页", "下一頁", "下—页",
+            "下一页>", "下一页>>", "下一页»", "下页>", "下一頁»"
     };
 
     private static final Pattern LINK_PATTERN = Pattern.compile(
@@ -69,31 +79,124 @@ public final class HtmlTextExtractor {
         s = s.replaceAll("(?is)<style[\\s\\S]*?</style>", " ");
         s = s.replaceAll("(?is)<!--[\\s\\S]*?-->", " ");
         s = s.replaceAll("(?i)<br\\s*/?>", "\n");
-        s = s.replaceAll("(?i)</?(p|div|tr|li|h[1-6]|blockquote)[^>]*>", "\n");
+        // a 也算块级：导航和「相关小说」都是一串 <a>，不换行会连成一整行，
+        // 既匹配不到噪音词，也识别不出「连续短行列表」
+        s = s.replaceAll("(?i)</?(p|div|tr|li|h[1-6]|blockquote|a|dd|dt)[^>]*>", "\n");
         s = s.replaceAll("(?s)<[^>]+>", "");
         s = unescape(s);
 
-        StringBuilder sb = new StringBuilder();
-        int blank = 0;
+        List<String> lines = new ArrayList<>();
         for (String raw : s.split("\n", -1)) {
             String line = raw.replace('\u00A0', ' ')
                     .replaceAll("^[ \t]+", "")
                     .replaceAll("[ \t]+$", "")
                     .trim();
-            if (line.isEmpty()) {
-                blank++;
-                if (blank > 1) {
-                    continue;
-                }
+            if (line.isEmpty() || isNoise(line)) {
                 continue;
             }
-            if (isNoise(line)) {
-                continue;
-            }
-            blank = 0;
+            lines.add(line);
+        }
+        // 连续短行块（导航菜单 / 「相关小说」名单）整段丢掉：
+        // 正文段落通常带逗号句号，连续三行都不带标点又很短，基本就是列表
+        dropListBlocks(lines);
+
+        StringBuilder sb = new StringBuilder();
+        for (String line : lines) {
             sb.append(line).append('\n');
         }
         return sb.toString();
+    }
+
+    /**
+     * 丢掉「连续 3 行以上的短行列表」。
+     *
+     * <p>真实站点上，导航菜单（排行榜/最新更新/阅读记录…）和章节末尾的
+     * 「相关小说」都是这种形态：每行十来字、不带逗号句号。正文段落很少这样。
+     */
+    private static void dropListBlocks(List<String> lines) {
+        int i = 0;
+        while (i < lines.size()) {
+            if (!isShortLine(lines.get(i))) {
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j < lines.size() && isShortLine(lines.get(j))) {
+                j++;
+            }
+            if (j - i >= 3) {
+                lines.subList(i, j).clear();
+            } else {
+                i = j;
+            }
+        }
+    }
+
+    /**
+     * 列表项特征：短，且<b>不带句号</b>。
+     *
+     * <p>判据用「句号」而不是「任何标点」，是因为书名里本来就可能有逗号或感叹号
+     * （「全民恐怖求生：我觉醒加点序列！」），但正文句子几乎总以句号收尾，
+     * 而书名/导航项基本不会。
+     */
+    private static boolean isShortLine(String line) {
+        if (line.length() >= 18) {
+            return false;
+        }
+        return line.indexOf('。') < 0;
+    }
+
+    /**
+     * 找「同一章的下一页」。
+     *
+     * <p>要点：
+     * <ul>
+     *   <li>只认「下一页/下页」这类文案，不认「下一章」——后者由目录控制</li>
+     *   <li>必须同域名，避免被广告链接带跑</li>
+     *   <li>调用方要限制最大页数并去重，防止站点把「下一页」指向第一章形成死循环</li>
+     * </ul>
+     */
+    public static String findNextPageUrl(String html, String baseUrl) {
+        if (html == null || baseUrl == null) {
+            return null;
+        }
+        String baseHost = hostOf(baseUrl);
+        for (Link link : extractLinks(html)) {
+            // 去掉所有空白再比：「下一页 >」「下一页&nbsp;»」这类写法很常见
+            String text = link.text.trim().replaceAll("\\s+", "");
+            if (text.contains("章")) {
+                continue;   // 「下一章」不是分页
+            }
+            boolean matched = false;
+            for (String candidate : NEXT_PAGE_TEXTS) {
+                if (text.equals(candidate)) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                continue;
+            }
+            String abs = resolveUrl(baseUrl, link.href);
+            if (abs == null || abs.equals(baseUrl)) {
+                continue;
+            }
+            String host = hostOf(abs);
+            if (host.isEmpty() || !host.equals(baseHost)) {
+                continue;   // 跨域，不是同一章的分页
+            }
+            return abs;
+        }
+        return null;
+    }
+
+    private static String hostOf(String url) {
+        try {
+            String h = java.net.URI.create(url).getHost();
+            return h == null ? "" : h;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** 抽取所有链接 */
@@ -145,8 +248,14 @@ public final class HtmlTextExtractor {
         if (line.length() < 4 && !isCjk(line)) {
             return true;
         }
+        String t = line.trim();
         for (String n : NOISE) {
-            if (line.contains(n) && line.length() < 30) {
+            if (t.equals(n)) {
+                return true;
+            }
+            // 导航项常带箭头/括号后缀：「排行榜 >」「全部 »
+            // 用 startsWith 而不是 contains，避免把正文里的「他设置了一个陷阱」误杀
+            if (t.length() <= n.length() + 3 && t.startsWith(n)) {
                 return true;
             }
         }
