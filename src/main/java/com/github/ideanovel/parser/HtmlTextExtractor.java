@@ -19,7 +19,8 @@ public final class HtmlTextExtractor {
             // 站点导航 / 推荐区：真实站点上抓进来过，整行匹配才丢，避免误杀正文里的词
             "菜单", "收起", "排行榜", "最新更新", "阅读记录", "网站换肤", "设置",
             "相关小说", "推荐阅读", "猜你喜欢", "热门推荐", "全部", "更多",
-            "上一页", "下一页", "章节目录", "返回书页", "章节列表"
+            "上一页", "下一页", "章节目录", "返回书页", "章节列表",
+            "分类", "排行", "榜单", "完本", "全本", "字体", "夜间模式"
     };
 
     /** 「下一页」的几种写法（比较前会去掉空白，这里都写紧凑形式） */
@@ -32,13 +33,26 @@ public final class HtmlTextExtractor {
     private static final String[] CONTENT_KEYS = {
             "chaptercontent", "chapter-content", "read-content", "readcontent",
             "booktext", "novelcontent", "htmlcontent",
-            "con", "content", "article", "txt", "text"
+            "con", "content", "article", "txt", "text", "read"
     };
+
+    /**
+     * 有的站点把正文 Base64 塞进 JS 里：{@code document.writeln(qsbs.bb('PHA+...'))}。
+     *
+     * <p>必须<b>整个 script 一起替换</b>：只替换 {@code qsbs.bb(...)} 的话，解码出来的
+     * {@code <p>} 还是留在 script 里，紧接着删 script 会把正文一起删掉（biqugen 踩过）。
+     */
+    private static final Pattern JS_B64 = Pattern.compile(
+            "(?is)<script[^>]*>[^<]*?qsbs\\.bb\\(\\s*['\"]([A-Za-z0-9+/=]+)['\"]\\s*\\)[^<]*?</script>");
 
     /** 容器标签起始，捕获标签名和 id/class 值 */
     private static final Pattern CONTAINER_START = Pattern.compile(
             "<(div|section|article|td)[^>]*\\b(?:id|class)\\s*=\\s*[\"']([^\"']*)[\"'][^>]*>",
             Pattern.CASE_INSENSITIVE);
+
+    /** 没有 id/class 的 {@code <article>}：现代站点常用，直接当正文容器 */
+    private static final Pattern ARTICLE_TAG = Pattern.compile(
+            "(?is)<article[^>]*>[\\s\\S]*?</article>");
 
     /** 站点广告语：出现在正文里也要删掉 */
     private static final String[] SPAM_MARKERS = {
@@ -96,6 +110,8 @@ public final class HtmlTextExtractor {
         // 比「整页收进来再过滤」干净得多（速读谷这类站点正文在 <div class="con">）
         String scoped = extractBody(html);
         String s = scoped == null ? html : scoped;
+        // 先把 JS 里 Base64 编码的正文还原回来，否则下面删 script 会连正文一起删
+        s = inlineJsBase64(s);
         s = s.replaceAll("(?is)<script[\\s\\S]*?</script>", " ");
         s = s.replaceAll("(?is)<style[\\s\\S]*?</style>", " ");
         s = s.replaceAll("(?is)<!--[\\s\\S]*?-->", " ");
@@ -149,6 +165,11 @@ public final class HtmlTextExtractor {
                 return html.substring(m.start(), end);
             }
         }
+        // 很多现代站点直接写成 <article>，没有 id/class，这时整块就是正文
+        Matcher art = ARTICLE_TAG.matcher(html);
+        if (art.find()) {
+            return art.group();
+        }
         return null;
     }
 
@@ -181,7 +202,8 @@ public final class HtmlTextExtractor {
         String lower = attr.toLowerCase();
         if (lower.contains("container") || lower.contains("header") || lower.contains("footer")
                 || lower.contains("nav") || lower.contains("menu") || lower.contains("list")
-                || lower.contains("related") || lower.contains("recommend")) {
+                || lower.contains("related") || lower.contains("recommend")
+                || lower.contains("btn") || lower.contains("button")) {
             return false;
         }
         for (String token : lower.split("[\\s_\\-]+")) {
@@ -202,6 +224,29 @@ public final class HtmlTextExtractor {
             }
         }
         return false;
+    }
+
+    /** 把「script 里 Base64 编码的正文」整段替换成解码后的 HTML */
+    private static String inlineJsBase64(String html) {
+        Matcher m = JS_B64.matcher(html);
+        if (!m.find()) {
+            return html;
+        }
+        StringBuilder sb = new StringBuilder();
+        do {
+            m.appendReplacement(sb, Matcher.quoteReplacement(decodeBase64(m.group(1))));
+        } while (m.find());
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String decodeBase64(String s) {
+        try {
+            return new String(java.util.Base64.getDecoder().decode(s),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /**
