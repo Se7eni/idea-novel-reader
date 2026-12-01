@@ -28,6 +28,24 @@ public final class HtmlTextExtractor {
             "下一页>", "下一页>>", "下一页»", "下页>", "下一頁»"
     };
 
+    /** 正文容器常见的 id/class 关键字，按具体程度排序 */
+    private static final String[] CONTENT_KEYS = {
+            "chaptercontent", "chapter-content", "read-content", "readcontent",
+            "booktext", "novelcontent", "htmlcontent",
+            "con", "content", "article", "txt", "text"
+    };
+
+    /** 容器标签起始，捕获标签名和 id/class 值 */
+    private static final Pattern CONTAINER_START = Pattern.compile(
+            "<(div|section|article|td)[^>]*\\b(?:id|class)\\s*=\\s*[\"']([^\"']*)[\"'][^>]*>",
+            Pattern.CASE_INSENSITIVE);
+
+    /** 站点广告语：出现在正文里也要删掉 */
+    private static final String[] SPAM_MARKERS = {
+            "本书首发", "无错章节", "无乱序章节", "请记住本站", "本站域名",
+            "谷内无错", "可以速读", "手机版阅读", "全文阅读尽在", "更新最快"
+    };
+
     private static final Pattern LINK_PATTERN = Pattern.compile(
             "<a\\s+[^>]*href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>([\\s\\S]*?)</a>",
             Pattern.CASE_INSENSITIVE);
@@ -74,7 +92,10 @@ public final class HtmlTextExtractor {
         if (html == null || html.isEmpty()) {
             return "";
         }
-        String s = html;
+        // 优先只取正文容器：导航、面包屑、「相关小说」都在容器外，
+        // 比「整页收进来再过滤」干净得多（速读谷这类站点正文在 <div class="con">）
+        String scoped = extractBody(html);
+        String s = scoped == null ? html : scoped;
         s = s.replaceAll("(?is)<script[\\s\\S]*?</script>", " ");
         s = s.replaceAll("(?is)<style[\\s\\S]*?</style>", " ");
         s = s.replaceAll("(?is)<!--[\\s\\S]*?-->", " ");
@@ -91,7 +112,7 @@ public final class HtmlTextExtractor {
                     .replaceAll("^[ \t]+", "")
                     .replaceAll("[ \t]+$", "")
                     .trim();
-            if (line.isEmpty() || isNoise(line)) {
+            if (line.isEmpty() || isNoise(line) || isSpam(line)) {
                 continue;
             }
             lines.add(line);
@@ -105,6 +126,82 @@ public final class HtmlTextExtractor {
             sb.append(line).append('\n');
         }
         return sb.toString();
+    }
+
+    /**
+     * 找正文容器（按 id/class）。
+     *
+     * <p>找不到时返回 null，调用方退回「整页 + 行级过滤」。
+     * 用「同名标签计数」找闭合位置，不吃嵌套结构。
+     */
+    public static String extractBody(String html) {
+        if (html == null || html.isEmpty()) {
+            return null;
+        }
+        Matcher m = CONTAINER_START.matcher(html);
+        while (m.find()) {
+            String attr = m.group(2);
+            if (attr == null || attr.isEmpty() || !isContentAttr(attr)) {
+                continue;
+            }
+            int end = findMatchingClose(html, m.end(), m.group(1));
+            if (end > m.end()) {
+                return html.substring(m.start(), end);
+            }
+        }
+        return null;
+    }
+
+    /** 从 openEnd 起按同名标签计数，返回匹配闭合标签的结束位置；找不到返回 -1 */
+    private static int findMatchingClose(String html, int openEnd, String tag) {
+        Pattern p = Pattern.compile("(?is)<(/?)" + Pattern.quote(tag) + "\\b[^>]*>");
+        Matcher m = p.matcher(html);
+        m.region(openEnd, html.length());
+        int depth = 1;
+        while (m.find()) {
+            if (m.group(1).isEmpty()) {
+                depth++;
+            } else {
+                depth--;
+                if (depth == 0) {
+                    return m.end();
+                }
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * 这个 id/class 是不是正文容器。
+     *
+     * <p>按空白/下划线/中划线分词后<b>整词</b>匹配，避免 {@code class="container"}
+     * 被 "con" 误命中（速读谷的推荐区就叫 container）。
+     */
+    private static boolean isContentAttr(String attr) {
+        String lower = attr.toLowerCase();
+        if (lower.contains("container") || lower.contains("header") || lower.contains("footer")
+                || lower.contains("nav") || lower.contains("menu") || lower.contains("list")
+                || lower.contains("related") || lower.contains("recommend")) {
+            return false;
+        }
+        for (String token : lower.split("[\\s_\\-]+")) {
+            for (String key : CONTENT_KEYS) {
+                if (token.equals(key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 站点广告语，出现在正文里也要删 */
+    private static boolean isSpam(String line) {
+        for (String marker : SPAM_MARKERS) {
+            if (line.contains(marker)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
