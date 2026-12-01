@@ -34,6 +34,11 @@ dependencies {
 
         // 插件只在 platform 上依赖，不强制依赖 Java 插件，兼容所有 JetBrains IDE
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
+
+        // 发布要用：没有它 signPlugin 会报
+        // "No Marketplace ZIP Signer executable found"。
+        // 之前几次 CI 能过是碰上了 Gradle 缓存，缓存没命中就挂。
+        zipSigner()
     }
 }
 
