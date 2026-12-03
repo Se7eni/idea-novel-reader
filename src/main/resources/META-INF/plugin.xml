@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.42</version>
+    <version>1.0.43</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.43 侧边栏顶部显示当前章节名（书名下面一行小字），并去掉书名里「-完本小说全文阅读-…」这类站点后缀</li>
         <li>1.0.42 修复：在线阅读切章时弹窗只显示「正在加载…」不知道跳到哪一章，现在会带章节名；同时修掉加载完成后被占位文案覆盖、正文反而看不到的问题</li>
         <li>1.0.41 在线阅读切章加速：当前章一显示就后台预取下一章，读到章尾基本秒切，不再干等「正在加载」；单页超时 25s→12s、分页上限 8→6</li>
         <li>1.0.40 全面更名为 Moyu Reader：插件名、工具窗标题、设置面板名、状态栏前缀都改了。插件 id 不变，已安装用户可直接升级</li>

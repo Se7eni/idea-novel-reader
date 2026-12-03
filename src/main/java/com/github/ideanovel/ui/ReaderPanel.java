@@ -1,6 +1,7 @@
 package com.github.ideanovel.ui;
 
 import com.github.ideanovel.model.Book;
+import com.github.ideanovel.model.Chapter;
 import com.github.ideanovel.model.ReadingProgress;
 import com.github.ideanovel.model.SourceType;
 import com.github.ideanovel.service.NovelReaderService;
@@ -838,10 +839,62 @@ public class ReaderPanel extends JPanel implements Disposable, NovelReaderServic
 
     // ---------------- 服务回调 ----------------
 
+    /**
+     * 刷新顶部标题：第一行书名，第二行当前章节名。
+     *
+     * <p>章节名放这里，是因为状态栏那行字很小、还要低头看；在线阅读跳章时
+     * 一眼就能确认自己到哪一章了。
+     */
+    private void updateHeader(int index) {
+        Book book = NovelReaderService.getInstance().getBook();
+        if (book == null) {
+            titleLabel.setText("尚未打开小说");
+            return;
+        }
+        String name = displayTitle(book.getTitle());
+        String chapter = "";
+        if (index >= 0) {
+            Chapter c = book.chapterAt(index);
+            chapter = c == null ? "" : c.getTitle();
+            if (chapter == null || chapter.isBlank()) {
+                chapter = "第 " + (index + 1) + " 章";
+            }
+        }
+        StringBuilder html = new StringBuilder("<html><div>").append(escapeHtml(name)).append("</div>");
+        if (!chapter.isEmpty()) {
+            html.append("<div style='font-size:10px;color:#8A8F98'>")
+                    .append(escapeHtml(chapter)).append("</div>");
+        }
+        html.append("</html>");
+        titleLabel.setText(html.toString());
+    }
+
+    /** 目录页标题常带「-完本小说全文阅读-全本…」这类站点后缀，显示时截掉 */
+    private static String displayTitle(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String t = raw;
+        int cut = t.indexOf('-');
+        if (cut > 4) {
+            String suffix = t.substring(cut);
+            if (suffix.contains("小说") || suffix.contains("阅读") || suffix.contains("章节")
+                    || suffix.contains("全本") || suffix.contains("无弹窗") || suffix.contains("最新")) {
+                t = t.substring(0, cut);
+            }
+        }
+        return t.replaceAll("[-_\\s]+$", "").trim();
+    }
+
+    private static String escapeHtml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     @Override
     public void bookChanged(Book book) {
         chapterList.setChapters(book.getChapters());
-        titleLabel.setText(book.getTitle() + "  [" + book.getType().displayName() + "]");
+        // 章节名等 chapterChanged 再补，这里先只换书名
+        updateHeader(-1);
         applyChapterListVisibility();
         // 换书了：清掉上一本书的章号与阅读比例，否则新书第 0 章会被当成「同章刷新」，
         // 把旧书的滚动位置套上去
@@ -874,6 +927,7 @@ public class ReaderPanel extends JPanel implements Disposable, NovelReaderServic
             chapterScrollReady = true;
         }));
         chapterList.selectChapter(index);
+        updateHeader(index);
         updateStatus();
         // 源码伪装态下翻了章，注释块内容得跟着换
         if (disguised && isSourceDisguise()) {
