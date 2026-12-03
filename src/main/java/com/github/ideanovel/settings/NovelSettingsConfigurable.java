@@ -95,7 +95,12 @@ public class NovelSettingsConfigurable implements SearchableConfigurable {
         rememberProgress = new JCheckBox("记住阅读进度", s == null || s.rememberProgress);
         autoRestoreLastBook = new JCheckBox("启动时自动打开上次读的书",
                 s == null || s.autoRestoreLastBook);
-        remoteChapterLimit = spinner(s == null ? 50 : s.remoteChapterLimit, 0, 2000, 10);
+        // 老版本默认 50（长书会被截断），显示成 0=不限制
+        int limitValue = s == null ? 0 : s.remoteChapterLimit;
+        if (limitValue == 50) {
+            limitValue = 0;
+        }
+        remoteChapterLimit = spinner(limitValue, 0, 2000, 10);
 
         root = new JPanel(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
@@ -128,7 +133,7 @@ public class NovelSettingsConfigurable implements SearchableConfigurable {
         row = addRow("", bossKeyHideWindow, row, c);
         row = addRow("", rememberProgress, row, c);
         row = addRow("", autoRestoreLastBook, row, c);
-        row = addRow("网络小说解析章节上限", remoteChapterLimit, row, c);
+        row = addRow("网络小说解析章节上限（0=不限）", remoteChapterLimit, row, c);
 
         // 把剩余空间顶上去
         c.weighty = 1;

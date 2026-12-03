@@ -64,8 +64,13 @@ public class NovelSettingsState implements PersistentStateComponent<NovelSetting
      * 没有这个开关就得每次手动去书架里翻。章节位置由 rememberProgress 那套接着恢复。
      */
     public boolean autoRestoreLastBook = true;
-    /** 网络小说一次最多解析多少章 */
-    public int remoteChapterLimit = 50;
+    /**
+     * 网络小说一次最多解析多少章；0 表示不限制（默认全部）。
+     *
+     * <p>老版本默认 50，上千章的长书会被截断（速读谷那本 1295 章只出 48 章），
+     * 所以默认改成 0；读到历史默认值 50 时也按不限制处理（见 RemoteNovelSource）。
+     */
+    public int remoteChapterLimit = 0;
 
     /** 定时弹出框的翻段间隔，单位秒。上次输入的值记住，下次默认填上 */
     public int popupAutoSeconds = 5;

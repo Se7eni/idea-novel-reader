@@ -62,7 +62,12 @@ public class RemoteNovelSource implements NovelSource {
 
         if (chapterLinks.size() >= 3) {
             NovelSettingsState settings = NovelSettingsState.getInstance();
-            int limit = settings == null ? 50 : settings.remoteChapterLimit;
+            int limit = settings == null ? 0 : settings.remoteChapterLimit;
+            // 老版本默认上限是 50，长书会被截断（速读谷那本 1295 章只解析出 48 章）。
+            // 读到历史默认值就按「不限制」处理，避免老用户升级后还是只有几十章。
+            if (limit == 50) {
+                limit = 0;
+            }
 
             List<Chapter> chapters = new ArrayList<>();
             Set<String> seen = new LinkedHashSet<>();
@@ -78,6 +83,9 @@ public class RemoteNovelSource implements NovelSource {
                     break;
                 }
             }
+            // 目录页常把「最新章节」置顶（速读谷就是第1295章、第1294章排最前），
+            // 直接按出现顺序会导致章序错乱，这里按章节号重排
+            sortByChapterNumber(chapters);
             book.setChapters(chapters);
             book.setLazyChapters(true);
         } else {
@@ -168,6 +176,55 @@ public class RemoteNovelSource implements NovelSource {
     }
 
     /** 从一堆链接里挑出像章节的那些 */
+    /**
+     * 按「第 N 章」里的数字重排。
+     *
+     * <p>目录页常把「最新章节」置顶（速读谷就是第1295章、第1294章排最前），
+     * 不排的话章节列表顺序是乱的。
+     *
+     * <p>判定放宽到「90% 以上能解析出编号」：目录里常夹杂几个「番外」「感言」，
+     * 这类没有编号，排到最后即可，不能因为它们就整体放弃排序。
+     * 中文数字章节（「第一章」）解析不了，占比过高时仍然不排，免得全挤到末尾。
+     */
+    private static void sortByChapterNumber(List<Chapter> chapters) {
+        if (chapters.size() < 2) {
+            return;
+        }
+        int numbered = 0;
+        for (Chapter c : chapters) {
+            if (chapterNumberOf(c.getTitle()) > 0) {
+                numbered++;
+            }
+        }
+        if (numbered < chapters.size() * 0.9) {
+            return;
+        }
+        chapters.sort(java.util.Comparator.comparingInt(c -> {
+            int n = chapterNumberOf(c.getTitle());
+            return n > 0 ? n : Integer.MAX_VALUE;   // 番外/感言排最后
+        }));
+        for (int i = 0; i < chapters.size(); i++) {
+            chapters.get(i).setIndex(i);
+        }
+    }
+
+    private static final Pattern CHAPTER_NO = Pattern.compile("第\\s*(\\d+)\\s*章");
+
+    private static int chapterNumberOf(String title) {
+        if (title == null) {
+            return -1;
+        }
+        Matcher m = CHAPTER_NO.matcher(title);
+        if (!m.find()) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(m.group(1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
     private static List<HtmlTextExtractor.Link> pickChapterLinks(String html, String baseUrl) {
         List<HtmlTextExtractor.Link> all = HtmlTextExtractor.extractLinks(html);
         List<HtmlTextExtractor.Link> strong = new ArrayList<>();
