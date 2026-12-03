@@ -195,8 +195,10 @@ public final class NovelReaderService {
                         Chapter cur = currentBook == null ? null : currentBook.chapterAt(chapterIndex);
                         // 用户可能已经翻走了，只更新仍然对应的那一章
                         if (cur != null && url.equals(cur.getUrl())) {
-                            cur.setRemoteContent(text.isEmpty() ? "（本章内容为空，可能来源站点有反爬限制）" : text);
-                            fireChapterChanged(chapterIndex, text);
+                            String content = text.isEmpty()
+                                    ? "（本章内容为空，可能来源站点有反爬限制）" : text;
+                            cur.setRemoteContent(content);
+                            fireChapterChanged(chapterIndex, withChapterTitle(content, cur.getTitle()));
                             prefetchNext(chapterIndex);
                         }
                         fireLoading(null);
@@ -217,7 +219,7 @@ public final class NovelReaderService {
             return;
         }
 
-        fireChapterChanged(index, book.chapterText(index));
+        fireChapterChanged(index, withChapterTitle(book.chapterText(index), c.getTitle()));
         prefetchNext(index);
     }
 
@@ -282,6 +284,27 @@ public final class NovelReaderService {
             return "";
         }
         return chapterLabel(chapterIndex, book.chapterAt(chapterIndex));
+    }
+
+    /**
+     * 正文前拼上章节名。
+     *
+     * <p>在线阅读的章节页通常只有正文，标题在目录里，读的时候看不到「这是第几章」。
+     * 拼在正文第一行，侧边栏和代码弹窗都能直接看到。
+     *
+     * <p>有些站点把标题也放进了正文第一段（速读谷的 &lt;p&gt;第1章 怪谈&lt;/p&gt;），
+     * 已经包含就不重复加。
+     */
+    private String withChapterTitle(String text, String title) {
+        if (text == null || text.isEmpty() || title == null || title.isBlank()) {
+            return text;
+        }
+        String head = text.length() > 60 ? text.substring(0, 60) : text;
+        String compactTitle = title.replaceAll("\\s+", "");
+        if (head.replaceAll("\\s+", "").contains(compactTitle)) {
+            return text;
+        }
+        return title + "\n" + text;
     }
 
     /**

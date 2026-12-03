@@ -840,10 +840,7 @@ public class ReaderPanel extends JPanel implements Disposable, NovelReaderServic
     // ---------------- 服务回调 ----------------
 
     /**
-     * 刷新顶部标题：第一行书名，第二行当前章节名。
-     *
-     * <p>章节名放这里，是因为状态栏那行字很小、还要低头看；在线阅读跳章时
-     * 一眼就能确认自己到哪一章了。
+     * 刷新顶部标题：只显示书名（章节名放到正文第一行，见 withChapterTitle）。
      */
     private void updateHeader(int index) {
         Book book = NovelReaderService.getInstance().getBook();
@@ -851,22 +848,7 @@ public class ReaderPanel extends JPanel implements Disposable, NovelReaderServic
             titleLabel.setText("尚未打开小说");
             return;
         }
-        String name = displayTitle(book.getTitle());
-        String chapter = "";
-        if (index >= 0) {
-            Chapter c = book.chapterAt(index);
-            chapter = c == null ? "" : c.getTitle();
-            if (chapter == null || chapter.isBlank()) {
-                chapter = "第 " + (index + 1) + " 章";
-            }
-        }
-        StringBuilder html = new StringBuilder("<html><div>").append(escapeHtml(name)).append("</div>");
-        if (!chapter.isEmpty()) {
-            html.append("<div style='font-size:10px;color:#8A8F98'>")
-                    .append(escapeHtml(chapter)).append("</div>");
-        }
-        html.append("</html>");
-        titleLabel.setText(html.toString());
+        titleLabel.setText(displayTitle(book.getTitle()));
     }
 
     /** 目录页标题常带「-完本小说全文阅读-全本…」这类站点后缀，显示时截掉 */
@@ -884,10 +866,6 @@ public class ReaderPanel extends JPanel implements Disposable, NovelReaderServic
             }
         }
         return t.replaceAll("[-_\\s]+$", "").trim();
-    }
-
-    private static String escapeHtml(String s) {
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     @Override
