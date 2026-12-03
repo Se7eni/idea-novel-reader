@@ -184,7 +184,8 @@ public final class NovelReaderService {
         // 网络章节正文还没拉，先异步取
         if (book.isLazyChapters() && !c.isRemoteLoaded() && c.getUrl() != null) {
             loadingChapter = true;
-            fireLoading("正在加载章节...");
+            // 带上章节名：弹窗只显示「正在加载…」的话，读者不知道跳到了哪一章
+            fireLoading("正在加载：" + chapterLabel(index, c));
             String url = c.getUrl();
             ApplicationManager.getApplication().executeOnPooledThread(() -> {
                 try {
@@ -272,6 +273,27 @@ public final class NovelReaderService {
                 prefetching.remove(next);
             }
         });
+    }
+
+    /** 当前章节的展示名，给弹窗的「加载中」占位用 */
+    public String currentChapterLabel() {
+        Book book = currentBook;
+        if (book == null) {
+            return "";
+        }
+        return chapterLabel(chapterIndex, book.chapterAt(chapterIndex));
+    }
+
+    /**
+     * 章节展示名：优先用目录里解析出来的标题（一般已经带「第 N 章」），
+     * 标题为空时退化成「第 N 章」。
+     */
+    private String chapterLabel(int index, Chapter c) {
+        String title = c == null ? null : c.getTitle();
+        if (title == null || title.isBlank()) {
+            return "第 " + (index + 1) + " 章";
+        }
+        return title.trim();
     }
 
     // ---------------- 字号调节 ----------------

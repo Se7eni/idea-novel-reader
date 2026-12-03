@@ -266,9 +266,11 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
             return;
         }
         String text = service.currentText();
-        // 网络章节还在异步加载：显示「加载中」而不是停在上一个片段，让用户知道它在动
+        // 网络章节还在异步加载：显示「加载中 + 章节名」而不是停在上一个片段，
+        // 否则读者不知道跳到了哪一章
         if (service.isLoadingChapter() && (text == null || text.isEmpty())) {
-            content.setPlaceholder("正在加载章节…");
+            String label = service.currentChapterLabel();
+            content.setPlaceholder(label.isEmpty() ? "正在加载章节…" : "正在加载：" + label);
             return;
         }
         boolean jumpToEnd = jumpToEndPending;
@@ -360,10 +362,15 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
 
     @Override
     public void loading(String tip) {
-        // 网络章节异步加载时，把小窗内容换成「加载中」，别停在旧片段上
-        if (isOpen()) {
-            content.setPlaceholder(tip == null ? "正在加载…" : tip);
+        if (!isOpen()) {
+            return;
         }
+        // tip == null 表示加载结束：正文已经由 chapterChanged 设好了，
+        // 这里再 setPlaceholder 会把刚显示出来的正文又盖成「正在加载…」
+        if (tip == null) {
+            return;
+        }
+        content.setPlaceholder(tip);
     }
 
     @Override
