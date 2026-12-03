@@ -60,22 +60,28 @@ public class RemoteNovelSource implements NovelSource {
 
         // 详情页顶部常单列「最新章节」，真正的目录在下面的容器里。
         // 只解析目录那块，否则最新几章会和目录重复、排序也乱。
-        String catalog = extractCatalog(html);
-        List<HtmlTextExtractor.Link> chapterLinks = pickChapterLinks(catalog != null ? catalog : html, url);
+        NovelSettingsState settings = NovelSettingsState.getInstance();
+        int limit = settings == null ? 0 : settings.remoteChapterLimit;
+        // 老版本默认上限是 50，长书会被截断（速读谷那本 1295 章只解析出 48 章）。
+        // 读到历史默认值就按「不限制」处理，避免老用户升级后还是只有几十章。
+        if (limit == 50) {
+            limit = 0;
+        }
 
-        if (chapterLinks.size() >= 3) {
-            NovelSettingsState settings = NovelSettingsState.getInstance();
-            int limit = settings == null ? 0 : settings.remoteChapterLimit;
-            // 老版本默认上限是 50，长书会被截断（速读谷那本 1295 章只解析出 48 章）。
-            // 读到历史默认值就按「不限制」处理，避免老用户升级后还是只有几十章。
-            if (limit == 50) {
-                limit = 0;
-            }
-
-            List<Chapter> chapters = new ArrayList<>();
-            Set<String> seen = new LinkedHashSet<>();
-            for (HtmlTextExtractor.Link link : chapterLinks) {
-                String abs = HtmlTextExtractor.resolveUrl(url, link.href);
+        List<Chapter> chapters = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        Set<String> visitedPages = new LinkedHashSet<>();
+        String current = url;
+        // 目录本身也可能分页（速读谷：第 1 页 998 章，p-2.html 还有 296 章），
+        // 顺着「下一页」把每页的章节都收进来。visitedPages 防站点把下一页指回第 1 页。
+        for (int page = 0; page < 20 && current != null && visitedPages.add(current); page++) {
+            String pageHtml = page == 0 ? html : fetch(current);
+            String catalog = extractCatalog(pageHtml);
+            List<HtmlTextExtractor.Link> links =
+                    pickChapterLinks(catalog != null ? catalog : pageHtml, current);
+            for (HtmlTextExtractor.Link link : links) {
+                // 相对链接要按「当前页」解析，不能一直用第一页的地址
+                String abs = HtmlTextExtractor.resolveUrl(current, link.href);
                 if (!seen.add(abs)) {
                     continue;
                 }
@@ -86,8 +92,14 @@ public class RemoteNovelSource implements NovelSource {
                     break;
                 }
             }
-            // 目录页常把「最新章节」置顶（速读谷就是第1295章、第1294章排最前），
-            // 直接按出现顺序会导致章序错乱，这里按章节号重排
+            if (limit > 0 && chapters.size() >= limit) {
+                break;
+            }
+            current = HtmlTextExtractor.findNextPageUrl(pageHtml, current);
+        }
+
+        if (chapters.size() >= 3) {
+            // 目录页常把「最新章节」置顶，按出现顺序会导致章序错乱，这里按章节号重排
             sortByChapterNumber(chapters);
             book.setChapters(chapters);
             book.setLazyChapters(true);
@@ -95,9 +107,8 @@ public class RemoteNovelSource implements NovelSource {
             // 单页正文，没有目录
             String text = HtmlTextExtractor.toText(html);
             book.setContent(text);
-            Chapter c = new Chapter(0, book.getTitle(), 0, text.length());
-            List<Chapter> chapters = new ArrayList<>();
-            chapters.add(c);
+            chapters.clear();
+            chapters.add(new Chapter(0, book.getTitle(), 0, text.length()));
             book.setChapters(chapters);
             book.setLazyChapters(false);
         }

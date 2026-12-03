@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.47</version>
+    <version>1.0.48</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.48 修复：目录页本身也可能分页（速读谷第 1 页 998 章，p-2.html 还有 296 章），现在会顺着「下一页」把各页章节合并</li>
         <li>1.0.47 修复：章节列表只解析「全文目录」区域，不再把详情页顶部「最新章节」的置顶章节混进来；目录页缺章是站点本身没列（速读谷那本缺第100、1000~1293章）</li>
         <li>1.0.46 修复：网络小说目录默认只解析 50 章（长书被截断），改成不限；目录页把最新章节置顶导致章序错乱，按章节号重排</li>
         <li>1.0.45 修复：代码弹窗取正文时用的是不带标题的版本，章节名只有侧边栏有；现在弹窗也会带上章节名</li>
