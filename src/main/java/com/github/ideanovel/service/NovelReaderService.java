@@ -16,6 +16,8 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -55,6 +57,9 @@ public final class NovelReaderService {
     private volatile Book currentBook;
     private volatile int chapterIndex;
     private volatile boolean loadingChapter;
+
+    /** 正在后台预取的章节索引，避免同一章重复请求 */
+    private final Set<Integer> prefetching = ConcurrentHashMap.newKeySet();
 
     private NovelReaderService() {
     }
@@ -191,6 +196,7 @@ public final class NovelReaderService {
                         if (cur != null && url.equals(cur.getUrl())) {
                             cur.setRemoteContent(text.isEmpty() ? "（本章内容为空，可能来源站点有反爬限制）" : text);
                             fireChapterChanged(chapterIndex, text);
+                            prefetchNext(chapterIndex);
                         }
                         fireLoading(null);
                     });
@@ -211,6 +217,7 @@ public final class NovelReaderService {
         }
 
         fireChapterChanged(index, book.chapterText(index));
+        prefetchNext(index);
     }
 
     public void nextChapter() {
@@ -225,6 +232,46 @@ public final class NovelReaderService {
             return;
         }
         gotoChapter(chapterIndex - 1);
+    }
+
+    /**
+     * 后台预取下一章。
+     *
+     * <p>在线阅读点「下一章」时要等整章抓完（一个章节可能有好几页，串行请求），
+     * 体感就是「半天正在加载」。当前章一显示出来就先把下一章抓了，
+     * 用户翻到章尾时通常已经是秒切。
+     *
+     * <p>失败静默：预取只是优化，真出问题等用户翻过去时正常流程还会再试一次。
+     */
+    private void prefetchNext(int currentId) {
+        Book book = currentBook;
+        if (book == null || !book.isLazyChapters()) {
+            return;
+        }
+        int next = currentId + 1;
+        if (next < 0 || next >= book.getChapters().size()) {
+            return;
+        }
+        Chapter c = book.chapterAt(next);
+        if (c == null || c.isRemoteLoaded() || c.getUrl() == null) {
+            return;
+        }
+        if (!prefetching.add(next)) {
+            return;   // 已经在抓了
+        }
+        String url = c.getUrl();
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            try {
+                String text = new RemoteNovelSource().loadChapterBody(url);
+                if (!text.isEmpty()) {
+                    c.setRemoteContent(text);
+                }
+            } catch (Exception e) {
+                LOG.debug("预取下一章失败: " + url + " — " + e.getMessage());
+            } finally {
+                prefetching.remove(next);
+            }
+        });
     }
 
     // ---------------- 字号调节 ----------------

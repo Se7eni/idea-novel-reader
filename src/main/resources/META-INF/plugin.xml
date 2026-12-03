@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.40</version>
+    <version>1.0.41</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.41 在线阅读切章加速：当前章一显示就后台预取下一章，读到章尾基本秒切，不再干等「正在加载」；单页超时 25s→12s、分页上限 8→6</li>
         <li>1.0.40 全面更名为 Moyu Reader：插件名、工具窗标题、设置面板名、状态栏前缀都改了。插件 id 不变，已安装用户可直接升级</li>
         <li>1.0.38 新增插件图标（深蓝底 + 翻开的书 + 橙色代码符号），插件市场和 IDE 列表不再显示默认灰色图标</li>
         <li>1.0.36 在线阅读增强：支持正文 Base64 藏在 JS 里的站点（biqugen 这类，之前整章会被当成空的）；正文容器补充识别 word_read、无 id/class 的 article 标签。多站点实测：速读谷、biqugen + 3 种典型结构</li>

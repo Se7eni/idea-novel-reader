@@ -16,8 +16,13 @@ public class Chapter {
     /** 网络章节的绝对地址，本地章节为 null */
     private String url;
 
-    /** 网络章节懒加载过来的正文内容，加载后置位 */
-    private transient String remoteContent;
+    /**
+     * 网络章节懒加载过来的正文内容，加载后置位。
+     *
+     * <p>volatile：预取线程写入、EDT 读取（判断 isRemoteLoaded 后直接用），
+     * 没有它可能读到 null 或旧值。
+     */
+    private transient volatile String remoteContent;
 
     public Chapter() {
     }
