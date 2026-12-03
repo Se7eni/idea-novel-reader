@@ -173,6 +173,29 @@ public final class HtmlTextExtractor {
         return null;
     }
 
+    /**
+     * 按 id 截取一个 div 片段（含标签本身），找不到返回 null。
+     *
+     * <p>书籍详情页常把「最新章节」放在顶部、真正的目录放在 &lt;div id="list"&gt; 里。
+     * 只取目录这块，才不会把置顶的最新几章混进来（它们会和目录重复、顺序也乱）。
+     */
+    public static String extractById(String html, String id) {
+        if (html == null || id == null || id.isEmpty()) {
+            return null;
+        }
+        Pattern p = Pattern.compile(
+                "<div[^>]*\\bid\\s*=\\s*[\"']" + Pattern.quote(id) + "[\"'][^>]*>",
+                Pattern.CASE_INSENSITIVE);
+        Matcher m = p.matcher(html);
+        while (m.find()) {
+            int end = findMatchingClose(html, m.end(), "div");
+            if (end > m.end()) {
+                return html.substring(m.start(), end);
+            }
+        }
+        return null;
+    }
+
     /** 从 openEnd 起按同名标签计数，返回匹配闭合标签的结束位置；找不到返回 -1 */
     private static int findMatchingClose(String html, int openEnd, String tag) {
         Pattern p = Pattern.compile("(?is)<(/?)" + Pattern.quote(tag) + "\\b[^>]*>");

@@ -58,7 +58,10 @@ public class RemoteNovelSource implements NovelSource {
         Book book = new Book(Book.idOf(SourceType.REMOTE, url),
                 title.isEmpty() ? url : title, SourceType.REMOTE, url);
 
-        List<HtmlTextExtractor.Link> chapterLinks = pickChapterLinks(html, url);
+        // 详情页顶部常单列「最新章节」，真正的目录在下面的容器里。
+        // 只解析目录那块，否则最新几章会和目录重复、排序也乱。
+        String catalog = extractCatalog(html);
+        List<HtmlTextExtractor.Link> chapterLinks = pickChapterLinks(catalog != null ? catalog : html, url);
 
         if (chapterLinks.size() >= 3) {
             NovelSettingsState settings = NovelSettingsState.getInstance();
@@ -223,6 +226,24 @@ public class RemoteNovelSource implements NovelSource {
         } catch (NumberFormatException e) {
             return -1;
         }
+    }
+
+    /** 目录容器的常见 id：详情页顶部「最新章节」不在这些容器里 */
+    private static final String[] CATALOG_IDS = {
+            "list", "dir", "chapterlist", "chapter-list", "catalog", "mulu", "chapters", "booklist"
+    };
+
+    /**
+     * 找目录容器；找不到或里面没有章节链接就返回 null，调用方退回整页解析。
+     */
+    private static String extractCatalog(String html) {
+        for (String id : CATALOG_IDS) {
+            String section = HtmlTextExtractor.extractById(html, id);
+            if (section != null && CHAPTER_TEXT.matcher(section).find()) {
+                return section;
+            }
+        }
+        return null;
     }
 
     private static List<HtmlTextExtractor.Link> pickChapterLinks(String html, String baseUrl) {
