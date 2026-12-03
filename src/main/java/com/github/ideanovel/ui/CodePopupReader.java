@@ -265,7 +265,8 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
             content.setPlaceholder("还没有打开小说。先在「Moyu Reader」窗口里打开一本，再按 Alt+Shift+N。");
             return;
         }
-        String text = service.currentText();
+        // 用带标题的版本：章节页本身没有标题，弹窗里得能看到「第几章」
+        String text = service.currentTextWithTitle();
         // 网络章节还在异步加载：显示「加载中 + 章节名」而不是停在上一个片段，
         // 否则读者不知道跳到了哪一章
         if (service.isLoadingChapter() && (text == null || text.isEmpty())) {

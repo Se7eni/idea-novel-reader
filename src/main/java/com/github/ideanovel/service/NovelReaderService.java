@@ -99,6 +99,22 @@ public final class NovelReaderService {
         return book.chapterText(chapterIndex);
     }
 
+    /**
+     * 带章节名的正文。
+     *
+     * <p>给代码弹窗这类「按段读」的地方用：章节页本身没有标题，
+     * 不拼上去读者就不知道跳到哪一章了。
+     * 字数统计、源码伪装仍用 {@link #currentText()}，避免把标题算进去。
+     */
+    public String currentTextWithTitle() {
+        Book book = currentBook;
+        if (book == null) {
+            return "";
+        }
+        Chapter c = book.chapterAt(chapterIndex);
+        return withChapterTitle(book.chapterText(chapterIndex), c == null ? "" : c.getTitle());
+    }
+
     public String currentChapterTitle() {
         Book book = currentBook;
         if (book == null) {
