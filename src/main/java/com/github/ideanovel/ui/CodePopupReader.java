@@ -129,6 +129,9 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
         Disposer.register(project, reader);
         reader.show();
         reader.content.setAutoAdvance(seconds);
+        // 输入秒数的对话框关掉后焦点会落到不确定的地方（可能是工具窗）。
+        // 弹窗只是「悬挂显示」，不该抢焦点——明确交还给编辑器，光标回到刚才那一行
+        reader.restoreEditorFocus();
     }
 
     /**
@@ -218,7 +221,7 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
                 .setResizable(false)
                 .setMovable(false)
                 // 拿到焦点 Esc/方向键/空格/S 才落到内容自己的键位表上
-                .setRequestFocus(true)
+                .setRequestFocus(false)
                 .setCancelOnClickOutside(false)
                 .setCancelKeyEnabled(true)
                 .setCancelCallback(() -> {
