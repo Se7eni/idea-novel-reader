@@ -17,6 +17,7 @@ import com.intellij.openapi.wm.IdeFrame;
 import com.intellij.openapi.wm.WindowManager;
 import com.intellij.ui.awt.RelativePoint;
 
+import javax.swing.SwingUtilities;
 import java.awt.Point;
 
 /**
@@ -98,6 +99,13 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
                 if (seconds > 0) {
                     content.setAutoAdvance(seconds);
                 }
+                // 输入框是模态的，关掉后焦点会落到 IDE 主窗口，方向键/空格就不生效了。
+                // 弹窗本身靠 setCancelOnOtherWindowOpen(false) 保住，这里再把焦点要回来
+                SwingUtilities.invokeLater(() -> {
+                    if (isOpen()) {
+                        content.requestFocusInWindow();
+                    }
+                });
             }
         });
     }
@@ -204,6 +212,9 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
                 // 拿到焦点 Esc/方向键/空格/S 才落到内容自己的键位表上
                 .setRequestFocus(true)
                 .setCancelOnClickOutside(false)
+                // 输入间隔秒数时会弹模态对话框；默认这里为 true，弹窗会被一起关掉，
+                // 表现为「确定之后弹窗没了、焦点也不在 IDE」
+                .setCancelOnOtherWindowOpen(false)
                 .setCancelKeyEnabled(true)
                 .setCancelCallback(() -> {
                     // 失焦 / 点外部 / 被系统取消都会走到这里（不只是显式 close）。
