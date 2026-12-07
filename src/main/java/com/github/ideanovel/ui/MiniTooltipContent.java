@@ -84,6 +84,13 @@ public class MiniTooltipContent extends JPanel {
     private final JTextPane textPane = new JTextPane();
     private final javax.swing.JLabel headerLabel = new javax.swing.JLabel(" ");
 
+    /** 正文 / 秒数输入 两张卡片，输入框做在弹窗内部，不走模态对话框 */
+    private final javax.swing.JPanel centerCard = new javax.swing.JPanel(new java.awt.CardLayout());
+    private final javax.swing.JPanel secondsPanel =
+            new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+    private final javax.swing.JTextField secondsField = new javax.swing.JTextField(4);
+    private java.util.function.IntConsumer secondsCallback;
+
     private Nav nav = new Nav() {
         @Override
         public void close() {
@@ -143,7 +150,30 @@ public class MiniTooltipContent extends JPanel {
         textPane.setFocusable(false);
         textPane.setOpaque(false);
         textPane.addMouseWheelListener(this::handleWheel);
-        add(textPane, java.awt.BorderLayout.CENTER);
+
+        // 秒数输入框做在弹窗内部：用模态对话框会触发 JBPopup 的
+        // setCancelOnOtherWindowOpen，连带把弹窗关掉
+        secondsPanel.setOpaque(false);
+        javax.swing.JLabel secondsPrompt = new javax.swing.JLabel("自动换句间隔（秒）：");
+        javax.swing.JLabel secondsHint = new javax.swing.JLabel("回车确定 · Esc 取消");
+        secondsHint.setForeground(new java.awt.Color(0x8A8F98));
+        secondsPanel.add(secondsPrompt);
+        secondsPanel.add(secondsField);
+        secondsPanel.add(secondsHint);
+        secondsField.addActionListener(e -> confirmSecondsInput());
+        secondsField.getInputMap().put(
+                javax.swing.KeyStroke.getKeyStroke("ESCAPE"), "cancelSecondsInput");
+        secondsField.getActionMap().put("cancelSecondsInput", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                hideSecondsInput();
+            }
+        });
+
+        centerCard.setOpaque(false);
+        centerCard.add(textPane, "text");
+        centerCard.add(secondsPanel, "seconds");
+        add(centerCard, java.awt.BorderLayout.CENTER);
 
         // 自己要能拿焦点，按键才落到 WHEN_IN_FOCUSED_WINDOW 绑定上
         setFocusable(true);
@@ -193,6 +223,53 @@ public class MiniTooltipContent extends JPanel {
         chapterIndex = 0;
         loading = true;
         render();
+    }
+
+    // ---------------- 秒数输入（弹窗内，不走模态对话框） ----------------
+
+    /**
+     * 在弹窗内显示秒数输入框。
+     *
+     * <p>不用 {@code Messages.showInputDialog}：那是模态窗口，会触发 JBPopup 的
+     * 「其他窗口打开就自动关闭」，结果改完间隔弹窗直接消失、焦点也飘走。
+     * 做在弹窗内部就只影响这一行，切到别的程序时弹窗该关还是关。
+     */
+    public void showSecondsInput(int defaultValue, java.util.function.IntConsumer onConfirm) {
+        secondsCallback = onConfirm;
+        secondsField.setText(String.valueOf(defaultValue));
+        ((java.awt.CardLayout) centerCard.getLayout()).show(centerCard, "seconds");
+        revalidate();
+        repaint();
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            secondsField.requestFocusInWindow();
+            secondsField.selectAll();
+        });
+    }
+
+    /** 收起输入框，回到正文 */
+    public void hideSecondsInput() {
+        secondsCallback = null;
+        ((java.awt.CardLayout) centerCard.getLayout()).show(centerCard, "text");
+        revalidate();
+        repaint();
+    }
+
+    private void confirmSecondsInput() {
+        int value;
+        try {
+            value = Integer.parseInt(secondsField.getText().trim());
+        } catch (NumberFormatException e) {
+            value = -1;
+        }
+        if (value <= 0) {
+            secondsField.selectAll();   // 非法输入：留在输入框里重填
+            return;
+        }
+        java.util.function.IntConsumer callback = secondsCallback;
+        hideSecondsInput();
+        if (callback != null) {
+            callback.accept(value);
+        }
     }
 
     public void nextChunk() {

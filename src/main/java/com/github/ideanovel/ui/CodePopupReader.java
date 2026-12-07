@@ -17,7 +17,6 @@ import com.intellij.openapi.wm.IdeFrame;
 import com.intellij.openapi.wm.WindowManager;
 import com.intellij.ui.awt.RelativePoint;
 
-import javax.swing.SwingUtilities;
 import java.awt.Point;
 
 /**
@@ -94,17 +93,17 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
 
             @Override
             public void changeAutoSeconds() {
-                // S 键：输入间隔秒数并开始自动翻段（只允许正整数）
-                int seconds = askAutoSeconds(project);
-                if (seconds > 0) {
-                    content.setAutoAdvance(seconds);
-                }
-                // 输入框是模态的，关掉后焦点会落到 IDE 主窗口，方向键/空格就不生效了。
-                // 弹窗本身靠 setCancelOnOtherWindowOpen(false) 保住，这里再把焦点要回来
-                SwingUtilities.invokeLater(() -> {
-                    if (isOpen()) {
-                        content.requestFocusInWindow();
+                // S 键：在弹窗内部输入间隔秒数（不走模态对话框，见 MiniTooltipContent.showSecondsInput）
+                NovelSettingsState s = NovelSettingsState.getInstance();
+                int last = (s == null || s.popupAutoSeconds <= 0) ? 5 : s.popupAutoSeconds;
+                content.showSecondsInput(last, seconds -> {
+                    NovelSettingsState st = NovelSettingsState.getInstance();
+                    if (st != null) {
+                        st.popupAutoSeconds = seconds;
                     }
+                    content.setAutoAdvance(seconds);
+                    // 设置完把焦点交还编辑器：用户多半是想接着写代码
+                    restoreEditorFocus();
                 });
             }
         });
@@ -146,6 +145,15 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
             return true;
         }
         return false;
+    }
+
+    /** 把焦点还给当前编辑器：设置完间隔后用户通常要继续写代码 */
+    private void restoreEditorFocus() {
+        Editor editor = FileEditorManager.getInstance(project).getSelectedTextEditor();
+        if (editor != null) {
+            javax.swing.SwingUtilities.invokeLater(
+                    () -> editor.getContentComponent().requestFocus());
+        }
     }
 
     /** 输入自动换句间隔秒数。取消或非法返回 -1；合法返回正整数并记住 */
@@ -212,9 +220,6 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
                 // 拿到焦点 Esc/方向键/空格/S 才落到内容自己的键位表上
                 .setRequestFocus(true)
                 .setCancelOnClickOutside(false)
-                // 输入间隔秒数时会弹模态对话框；默认这里为 true，弹窗会被一起关掉，
-                // 表现为「确定之后弹窗没了、焦点也不在 IDE」
-                .setCancelOnOtherWindowOpen(false)
                 .setCancelKeyEnabled(true)
                 .setCancelCallback(() -> {
                     // 失焦 / 点外部 / 被系统取消都会走到这里（不只是显式 close）。
