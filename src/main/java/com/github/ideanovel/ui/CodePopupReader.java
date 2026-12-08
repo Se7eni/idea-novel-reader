@@ -4,6 +4,8 @@ import com.github.ideanovel.model.Book;
 import com.github.ideanovel.service.NovelReaderService;
 import com.github.ideanovel.settings.NovelSettingsState;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationActivationListener;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
@@ -18,6 +20,7 @@ import com.intellij.openapi.wm.WindowManager;
 import com.intellij.ui.awt.RelativePoint;
 
 import java.awt.Point;
+import com.intellij.util.messages.MessageBusConnection;
 
 /**
  * 代码提示框的宿主：把 {@link MiniTooltipContent} 装进一个 JBPopup，贴在光标旁。
@@ -50,6 +53,9 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
     private int lastChapterIndex = -1;
 
     private JBPopup popup;
+
+    /** 监听「切到其他程序」，切走时关掉弹窗、暂停阅读 */
+    private MessageBusConnection activationConnection;
     private boolean disposed;
     private boolean listenerAttached;
 
@@ -238,6 +244,33 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
         attach();
         active = this;
         popup.show(anchorPoint());
+        registerActivationListener();
+    }
+
+    /**
+     * 切到其他程序时关掉弹窗、暂停阅读。
+     *
+     * <p>不能只靠 JBPopup 的 setCancelOnOtherWindowOpen：弹窗设了 setRequestFocus(false)
+     * 不拿焦点，那条规则就不生效了（实测切到别的应用后还在自己往下翻）。
+     * 直接听应用失活事件最可靠。
+     */
+    private void registerActivationListener() {
+        if (activationConnection != null) {
+            return;
+        }
+        activationConnection = ApplicationManager.getApplication().getMessageBus().connect(this);
+        activationConnection.subscribe(ApplicationActivationListener.TOPIC,
+                new ApplicationActivationListener() {
+                    @Override
+                    public void applicationDeactivated(com.intellij.openapi.wm.IdeFrame ideFrame) {
+                        // 回调不一定在 EDT，cancel popup 必须回 EDT
+                        ApplicationManager.getApplication().invokeLater(() -> {
+                            if (isOpen()) {
+                                close();
+                            }
+                        });
+                    }
+                });
     }
 
     /** 打开时恢复到上次读到的章节 + 段位置（记忆位置只按当前书匹配） */
