@@ -57,7 +57,10 @@ public final class HtmlTextExtractor {
     /** 站点广告语：出现在正文里也要删掉 */
     private static final String[] SPAM_MARKERS = {
             "本书首发", "无错章节", "无乱序章节", "请记住本站", "本站域名",
-            "谷内无错", "可以速读", "手机版阅读", "全文阅读尽在", "更新最快"
+            "谷内无错", "可以速读", "手机版阅读", "全文阅读尽在", "更新最快",
+            // 章节分页提示：各站文案不一（「本章未完」「这章没有结束」），
+            // 都用「请点击下一页」这个共同尾巴兜住
+            "请点击下一页", "本章未完", "这章没有结束", "点击下一页继续"
     };
 
     private static final Pattern LINK_PATTERN = Pattern.compile(
