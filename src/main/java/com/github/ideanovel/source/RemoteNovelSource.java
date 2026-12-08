@@ -132,13 +132,41 @@ public class RemoteNovelSource implements NovelSource {
         for (int page = 0; page < 6 && current != null && visited.add(current); page++) {
             String html = fetch(current);
             String text = HtmlTextExtractor.toText(html);
+            if (page > 0) {
+                // 一章分多页的站点（bqquge 这类）每页正文前面都重复贴一次
+                // 「第 N 章 xxx」，不去掉就会夹在正文中间
+                text = stripChapterHeading(text);
+            }
             if (text.isBlank() && page > 0) {
                 break;
+            }
+            // 页与页之间留个空行，避免上一页末行和下一页首行被并成一段
+            if (page > 0 && body.length() > 0) {
+                body.append('\n');
             }
             body.append(text);
             current = HtmlTextExtractor.findNextPageUrl(html, current);
         }
         return body.toString().trim();
+    }
+
+    /**
+     * 去掉正文开头的章节标题行。
+     *
+     * <p>只在第 2 页及以后调用：第 1 页的标题是正常内容，后面的都是站点重复贴的。
+     * 判定收紧到「以第 N 章/回/节开头且不超过 40 字」，正常正文很少长这样。
+     */
+    private static String stripChapterHeading(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        int nl = text.indexOf('\n');
+        String first = (nl < 0 ? text : text.substring(0, nl)).trim();
+        if (first.length() <= 40
+                && first.matches("^第\\s*[0-9一二三四五六七八九十百千]+\\s*[章回节].*")) {
+            return nl < 0 ? "" : text.substring(nl + 1);
+        }
+        return text;
     }
 
     private String fetch(String url) throws Exception {

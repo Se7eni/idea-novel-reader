@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.51</version>
+    <version>1.0.52</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.52 修复：一章分多页的站点每页都贴一次章节标题，合并后标题夹在正文中间（bqquge 这类）；现在第 2 页起自动去掉重复标题，页间补空行</li>
         <li>1.0.51 修复：按 Alt+Shift+N 输入间隔后，焦点和光标回到编辑器原来那一行（弹窗不再抢焦点）；要翻段时点一下弹窗即可</li>
         <li>1.0.50 修复：代码弹窗的「自动换句间隔」改为弹窗内输入——确定后焦点回到编辑器原位置，切到其他程序时弹窗照旧关闭并停止阅读</li>
         <li>1.0.49 修复：代码弹窗里改「自动换句间隔」时，输入框一关弹窗就消失、焦点也不在 IDE 了（模态对话框触发 JBPopup 自动关闭）；现在弹窗保留，焦点也还给弹窗</li>
