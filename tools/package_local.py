@@ -120,7 +120,9 @@ def compile_sources(idea_home):
         raise SystemExit("IDEA 的 lib 目录不存在：" + os.path.join(idea_home, "lib"))
     # 用通配符让 javac 自己展开 lib 下所有 jar，避免拼出超长的 classpath。
     # 注意：这个参数不能加引号，否则 javac 不会展开通配符。
-    classpath = (idea_home.rstrip("/\\") + "/lib/*")
+    # lib/jna 是独立目录（JNA 读注册表要用），不在 lib/* 的通配范围内，单独加。
+    _lib = idea_home.rstrip("/\\") + "/lib"
+    classpath = _lib + "/*" + os.pathsep + _lib + "/jna/*"
 
     print("编译 %d 个源文件..." % len(sources))
     # -J-Duser.language=en：javac 的诊断信息默认跟随系统语言（本机是中文 GBK），
@@ -193,7 +195,7 @@ def main():
     parser = argparse.ArgumentParser(description="编译并打包 IDEA 小说阅读插件")
     parser.add_argument("--idea", default=r"D:/Software/IntelliJ IDEA 2026.2.0.1",
                         help="IDEA 安装目录，用于提供 JBR 和平台依赖")
-    parser.add_argument("--version", default="1.0.57", help="插件版本号")
+    parser.add_argument("--version", default="1.0.58", help="插件版本号")
     parser.add_argument("--id", default="idea-novel-reader", help="插件包 id，影响安装包内目录名")
     parser.add_argument("--compile-only", action="store_true",
                         help="只编译到 build/classes，不打 jar/zip（改代码反复跑探针时用）")
