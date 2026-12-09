@@ -45,6 +45,10 @@ public class RemoteNovelSource implements NovelSource {
             client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(8))
                     .followRedirects(HttpClient.Redirect.NORMAL)
+                    // 强制 HTTP/1.1：默认走 HTTP/2 时要做 ALPN 协商，
+                    // 不少小说站的服务器不支持，直接掐断连接，
+                    // 报出来就是「Remote host terminated the handshake」
+                    .version(HttpClient.Version.HTTP_1_1)
                     .build();
         }
         return client;
@@ -169,7 +173,23 @@ public class RemoteNovelSource implements NovelSource {
         return text;
     }
 
+    /**
+     * 带一次重试的抓取。
+     *
+     * <p>小说站常见两类偶发故障：TLS 握手阶段直接断连
+     * （「Remote host terminated the handshake」）、或者超时。
+     * 重试一次通常就过了，只在真失败时多等 300ms。
+     */
     private String fetch(String url) throws Exception {
+        try {
+            return fetchOnce(url);
+        } catch (java.io.IOException first) {
+            Thread.sleep(300);
+            return fetchOnce(url);
+        }
+    }
+
+    private String fetchOnce(String url) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(12))
                 .header("User-Agent",
