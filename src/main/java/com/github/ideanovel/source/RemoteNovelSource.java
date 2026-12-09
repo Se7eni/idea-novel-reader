@@ -294,12 +294,20 @@ public class RemoteNovelSource implements NovelSource {
 
     /**
      * 找目录容器；找不到或里面没有章节链接就返回 null，调用方退回整页解析。
+     *
+     * <p>同一 key 可能有多个块（bqquge 是两个 {@code div.dir.clear}），全部合并，
+     * 重复章节靠上层 {@code seen} 去重。
      */
     private static String extractCatalog(String html) {
-        for (String id : CATALOG_IDS) {
-            String section = HtmlTextExtractor.extractById(html, id);
-            if (section != null && CHAPTER_TEXT.matcher(section).find()) {
-                return section;
+        for (String key : CATALOG_IDS) {
+            StringBuilder merged = new StringBuilder();
+            for (String section : HtmlTextExtractor.extractAllSections(html, key)) {
+                if (CHAPTER_TEXT.matcher(section).find()) {
+                    merged.append(section);
+                }
+            }
+            if (merged.length() > 0) {
+                return merged.toString();
             }
         }
         return null;

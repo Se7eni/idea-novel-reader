@@ -177,6 +177,46 @@ public final class HtmlTextExtractor {
     }
 
     /**
+     * 按 id 或 class 收集所有匹配的区块（div/ul/ol/section/dl）。
+     *
+     * <p>目录不一定叫 div，也不一定只有一个：bqquge 的目录是
+     * 两个 {@code <div class="dir clear">} —— 前一个是「最新章节」卡片（24 章），
+     * 后一个才是完整目录（1735 章）。合并后交给章节去重和排序处理。
+     *
+     * <p>key 按词边界匹配，避免 class="listing" 命中 "list"。
+     */
+    public static java.util.List<String> extractAllSections(String html, String key) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (html == null || key == null || key.isEmpty()) {
+            return out;
+        }
+        Pattern p = Pattern.compile(
+                "<(div|ul|ol|section|dl)[^>]*?\\b(?:id|class)\\s*=\\s*[\"']([^\"']*)[\"'][^>]*>",
+                Pattern.CASE_INSENSITIVE);
+        Matcher m = p.matcher(html);
+        while (m.find()) {
+            if (!containsToken(m.group(2), key)) {
+                continue;
+            }
+            int end = findMatchingClose(html, m.end(), m.group(1));
+            if (end > m.end()) {
+                out.add(html.substring(m.start(), end));
+            }
+        }
+        return out;
+    }
+
+    /** class 是空格分隔的多个词，按整词比对而不是 contains */
+    private static boolean containsToken(String attr, String key) {
+        for (String token : attr.split("\\s+")) {
+            if (token.equalsIgnoreCase(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * 按 id 截取一个 div 片段（含标签本身），找不到返回 null。
      *
      * <p>书籍详情页常把「最新章节」放在顶部、真正的目录放在 &lt;div id="list"&gt; 里。
