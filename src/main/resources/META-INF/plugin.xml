@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.54</version>
+    <version>1.0.55</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.55 修复：章节加载偶发「Remote host terminated the handshake」——HTTP 客户端改为强制 HTTP/1.1（避开服务器不支持的 HTTP/2 协商），网络失败自动重试一次</li>
         <li>1.0.54 修复：切到其他程序时代码弹窗没有暂停（弹窗不抢焦点后 JBPopup 的自动关闭失效），改为直接监听应用失活事件</li>
         <li>1.0.53 修复：站点分页提示「这章没有结束，请点击下一页继续阅读」混进正文；过滤词补上「请点击下一页」等常见分页尾巴</li>
         <li>1.0.52 修复：一章分多页的站点每页都贴一次章节标题，合并后标题夹在正文中间（bqquge 这类）；现在第 2 页起自动去掉重复标题，页间补空行</li>
