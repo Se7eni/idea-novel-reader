@@ -29,6 +29,58 @@ public final class NovelReaderService {
     private static final Logger LOG = Logger.getInstance(NovelReaderService.class);
     private static final String GROUP_ID = "Idea Novel Reader";
 
+    static {
+        RemoteNovelSource.setProxy(resolveProxy());
+    }
+
+    /**
+     * 取一个可用的 HTTP 代理：优先 IDEA 的 HTTP Proxy 设置，其次环境变量。
+     *
+     * <p>大陆网络直连不了 bqquge 这类境外站，而 Java 的 HttpClient 不会自动读
+     * 系统/IDE 的代理，不显式设置就一直「Remote host terminated the handshake」。
+     * 都没有配就返回 null（直连，国内站够用）。
+     */
+    private static java.net.ProxySelector resolveProxy() {
+        try {
+            com.intellij.util.net.HttpConfigurable cfg =
+                    com.intellij.util.net.HttpConfigurable.getInstance();
+            if (cfg != null && cfg.USE_HTTP_PROXY
+                    && cfg.PROXY_HOST != null && !cfg.PROXY_HOST.isBlank()) {
+                int port = cfg.PROXY_PORT > 0 ? cfg.PROXY_PORT : 80;
+                LOG.info("使用 IDEA 代理: " + cfg.PROXY_HOST + ":" + port);
+                return java.net.ProxySelector.of(
+                        new java.net.InetSocketAddress(cfg.PROXY_HOST, port));
+            }
+        } catch (Throwable ignored) {
+            // 探针环境里没有 HttpConfigurable
+        }
+        for (String key : new String[]{"https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"}) {
+            java.net.ProxySelector selector = parseProxyEnv(System.getenv(key));
+            if (selector != null) {
+                LOG.info("使用环境变量代理: " + key);
+                return selector;
+            }
+        }
+        return null;
+    }
+
+    private static java.net.ProxySelector parseProxyEnv(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(raw.contains("://") ? raw : "http://" + raw);
+            String host = uri.getHost();
+            if (host == null || host.isBlank()) {
+                return null;
+            }
+            int port = uri.getPort() > 0 ? uri.getPort() : 80;
+            return java.net.ProxySelector.of(new java.net.InetSocketAddress(host, port));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** 字号可调范围 */
     public static final int MIN_FONT_SIZE = 9;
     public static final int MAX_FONT_SIZE = 48;

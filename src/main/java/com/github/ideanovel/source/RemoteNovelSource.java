@@ -40,16 +40,35 @@ public class RemoteNovelSource implements NovelSource {
 
     private static HttpClient client;
 
+    /**
+     * 宿主注入的代理；null 表示直连。
+     *
+     * <p>Java 的 HttpClient 不会自动读系统/IDE 的代理设置，
+     * 不显式设置的话，被墙的站点（bqquge 这类境外站）会一直握手失败。
+     */
+    private static volatile java.net.ProxySelector proxySelector;
+
+    /** 由 NovelReaderService 在启动时注入；探针不注入，保持直连 */
+    public static void setProxy(java.net.ProxySelector selector) {
+        proxySelector = selector;
+        synchronized (RemoteNovelSource.class) {
+            client = null;   // 让下次请求用新的代理重建连接池
+        }
+    }
+
     private static synchronized HttpClient http() {
         if (client == null) {
-            client = HttpClient.newBuilder()
+            HttpClient.Builder builder = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(8))
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     // 强制 HTTP/1.1：默认走 HTTP/2 时要做 ALPN 协商，
                     // 不少小说站的服务器不支持，直接掐断连接，
                     // 报出来就是「Remote host terminated the handshake」
-                    .version(HttpClient.Version.HTTP_1_1)
-                    .build();
+                    .version(HttpClient.Version.HTTP_1_1);
+            if (proxySelector != null) {
+                builder.proxy(proxySelector);
+            }
+            client = builder.build();
         }
         return client;
     }
