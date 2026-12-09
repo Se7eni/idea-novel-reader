@@ -54,6 +54,10 @@ public final class NovelReaderService {
         } catch (Throwable ignored) {
             // 探针环境里没有 HttpConfigurable
         }
+        java.net.ProxySelector system = readWindowsSystemProxy();
+        if (system != null) {
+            return system;
+        }
         for (String key : new String[]{"https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"}) {
             java.net.ProxySelector selector = parseProxyEnv(System.getenv(key));
             if (selector != null) {
@@ -64,12 +68,64 @@ public final class NovelReaderService {
         return null;
     }
 
+    /**
+     * 读 Windows 系统代理（Clash 这类工具勾「系统代理」就是写这两个键）。
+     *
+     * <p>IDEA 的 HttpConfigurable 只在用户手工配过时才非空；只开系统代理的话
+     * 那条路径拿不到，而 Java 的 HttpClient 又完全不看注册表。
+     *
+     * <p>用 JNA（IDEA 自带，原生库在 lib/jna/amd64）；平台自己的 WinRegistry
+     * 在 262 已经移除，不能用 {@code reg.exe}（部分企业策略会禁止起子进程）。
+     */
+    private static java.net.ProxySelector readWindowsSystemProxy() {
+        try {
+            String path = "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
+            int enabled = com.sun.jna.platform.win32.Advapi32Util.registryGetIntValue(
+                    com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER, path, "ProxyEnable");
+            if (enabled == 0) {
+                return null;
+            }
+            String server = com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(
+                    com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER, path, "ProxyServer");
+            if (server == null || server.isBlank()) {
+                return null;
+            }
+            java.net.ProxySelector selector = parseProxyEnv(server);
+            if (selector != null) {
+                LOG.info("使用 Windows 系统代理: " + server);
+            }
+            return selector;
+        } catch (Throwable ignored) {
+            // 键不存在 / 非 Windows
+            return null;
+        }
+    }
+
     private static java.net.ProxySelector parseProxyEnv(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
+        String value = raw.trim();
+        // 系统代理可能写成 "http=127.0.0.1:7897;https=127.0.0.1:7897"
+        if (value.contains("=")) {
+            String picked = null;
+            for (String part : value.split(";")) {
+                String p = part.trim();
+                if (p.startsWith("http=")) {
+                    picked = p.substring(5);
+                    break;
+                }
+                if (picked == null && p.startsWith("https=")) {
+                    picked = p.substring(6);
+                }
+            }
+            if (picked == null) {
+                return null;
+            }
+            value = picked;
+        }
         try {
-            java.net.URI uri = java.net.URI.create(raw.contains("://") ? raw : "http://" + raw);
+            java.net.URI uri = java.net.URI.create(value.contains("://") ? value : "http://" + value);
             String host = uri.getHost();
             if (host == null || host.isBlank()) {
                 return null;

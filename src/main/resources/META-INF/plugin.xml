@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.57</version>
+    <version>1.0.58</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.58 修复：只开 Clash 系统代理时插件仍拿不到代理（IDEA 里没配手动代理）——现在会读 Windows 注册表的 ProxyEnable/ProxyServer</li>
         <li>1.0.57 修复：境外站点（bqquge 这类）直连被墙导致握手失败——网络请求现在会走 IDEA 的 HTTP Proxy 设置或 https_proxy 环境变量</li>
         <li>1.0.56 修复：bqquge 这类站点的目录是 &lt;div class="dir clear"&gt; 且分成两块（最新章节卡片 + 完整目录），之前只认 div id 导致识别失败、退回整页解析；现在按 class 匹配并合并所有目录块</li>
         <li>1.0.55 修复：章节加载偶发「Remote host terminated the handshake」——HTTP 客户端改为强制 HTTP/1.1（避开服务器不支持的 HTTP/2 协商），网络失败自动重试一次</li>
