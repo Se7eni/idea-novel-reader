@@ -286,6 +286,12 @@ public class ReaderPanel extends JPanel implements Disposable, NovelReaderServic
             flushProgress();
             NovelReaderService.getInstance().nextChapter();
         }));
+        // 加载失败后（网络抖动 / 代理没开）直接重试，不用先翻走再翻回来
+        bar.add(commandButton(compact, "重新加载本章（R）", "重载",
+                com.intellij.icons.AllIcons.Actions.Refresh, () -> {
+                    flushProgress();
+                    NovelReaderService.getInstance().reloadCurrentChapter();
+                }));
         // 自动滚动留了引用：滚动过程中要把图标切成暂停，点完一看就知道当前状态
         autoScrollButton = commandButton(compact, "开始自动滚动（向下）", "自动",
                 autoScrollIcon(), this::toggleAutoScroll);

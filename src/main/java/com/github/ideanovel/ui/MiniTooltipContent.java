@@ -49,12 +49,16 @@ public class MiniTooltipContent extends JPanel {
         /** 请求切换自动翻段（开/关）。宿主决定用什么间隔，通常是上次填的秒数 */
         void toggleAutoAdvance();
 
+        /** 请求重新加载当前章（加载失败后手动重试） */
+        default void reloadChapter() {
+        }
+
         /** 请求设置间隔秒数并开始自动翻段。宿主弹输入框 */
         void changeAutoSeconds();
     }
 
     public enum ChunkAction {
-        NONE, CLOSE, NEXT_CHUNK, PREV_CHUNK, NEXT_CHAPTER, PREV_CHAPTER, TOGGLE_AUTO, CHANGE_AUTO
+        NONE, CLOSE, NEXT_CHUNK, PREV_CHUNK, NEXT_CHAPTER, PREV_CHAPTER, TOGGLE_AUTO, CHANGE_AUTO, RELOAD
     }
 
     private static final int CTRL = InputEvent.CTRL_DOWN_MASK;
@@ -76,6 +80,8 @@ public class MiniTooltipContent extends JPanel {
             {KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), ChunkAction.TOGGLE_AUTO},
             // S 设置间隔秒数并开始自动翻段（挂机阅读的入口）
             {KeyStroke.getKeyStroke(KeyEvent.VK_S, 0), ChunkAction.CHANGE_AUTO},
+            // R 重新加载当前章（加载失败后重试，比如代理之前没开）
+            {KeyStroke.getKeyStroke(KeyEvent.VK_R, 0), ChunkAction.RELOAD},
     };
 
     /** 弹窗宽度上限（像素）。单行文字再长也不超过这个，超出才折行 */
@@ -625,6 +631,9 @@ public class MiniTooltipContent extends JPanel {
                 break;
             case CHANGE_AUTO:
                 nav.changeAutoSeconds();
+                break;
+            case RELOAD:
+                nav.reloadChapter();
                 break;
             default:
                 break;

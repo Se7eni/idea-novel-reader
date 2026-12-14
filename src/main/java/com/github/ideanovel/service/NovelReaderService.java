@@ -334,7 +334,8 @@ public final class NovelReaderService {
                         fireLoading(null);
                         Chapter cur = currentBook == null ? null : currentBook.chapterAt(chapterIndex);
                         if (cur != null && url.equals(cur.getUrl())) {
-                            cur.setRemoteContent("（章节加载失败：" + e.getMessage() + "）");
+                            cur.setRemoteContent("（章节加载失败：" + e.getMessage()
+                                    + "）\n按 R 重新加载（或在设置里配好代理后重试）");
                             fireChapterChanged(chapterIndex, cur.getRemoteContent());
                         }
                     });
@@ -359,6 +360,26 @@ public final class NovelReaderService {
             return;
         }
         gotoChapter(chapterIndex - 1);
+    }
+
+    /**
+     * 重新加载当前章。
+     *
+     * <p>加载失败后（网络抖动、代理没开）手动重试用。必须先清掉失败时写入的内容，
+     * 否则 {@code isRemoteLoaded()} 仍为 true，gotoChapter 会直接把那段错误提示当正文显示。
+     */
+    public void reloadCurrentChapter() {
+        Book book = currentBook;
+        if (book == null) {
+            return;
+        }
+        int index = chapterIndex;
+        Chapter c = book.chapterAt(index);
+        if (c != null && book.isLazyChapters()) {
+            c.setRemoteContent(null);
+            prefetching.remove(index);
+        }
+        gotoChapter(index, true);
     }
 
     /**
