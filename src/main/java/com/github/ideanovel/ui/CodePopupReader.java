@@ -86,6 +86,11 @@ public final class CodePopupReader implements Disposable, NovelReaderService.Nov
             }
 
             @Override
+            public void reloadChapter() {
+                NovelReaderService.getInstance().reloadCurrentChapter();
+            }
+
+            @Override
             public void toggleAutoAdvance() {
                 // 空格切换自动翻段：用上次填的间隔，没填过就用默认 5 秒
                 if (content.isAutoAdvancing()) {
