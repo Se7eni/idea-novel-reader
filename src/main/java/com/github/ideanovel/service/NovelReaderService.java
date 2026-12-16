@@ -30,39 +30,37 @@ public final class NovelReaderService {
     private static final String GROUP_ID = "Idea Novel Reader";
 
     static {
-        RemoteNovelSource.setProxy(resolveProxy());
+        // 每次请求都重新解析：用户在 IDEA / Clash 里开关代理后不用重启插件
+        RemoteNovelSource.setProxyAddressSupplier(NovelReaderService::resolveProxyAddress);
     }
 
     /**
-     * 取一个可用的 HTTP 代理：优先 IDEA 的 HTTP Proxy 设置，其次环境变量。
+     * 取当前可用的 HTTP 代理地址（"host:port"，null 表示直连）。
      *
-     * <p>大陆网络直连不了 bqquge 这类境外站，而 Java 的 HttpClient 不会自动读
-     * 系统/IDE 的代理，不显式设置就一直「Remote host terminated the handshake」。
-     * 都没有配就返回 null（直连，国内站够用）。
+     * <p>优先级：IDEA 的 HTTP Proxy 手动设置 → Windows 系统代理 → 环境变量。
+     * Java 的 HttpClient 不会自动读这些，必须自己解析；不解析的话境外站
+     * （bqquge）直连被墙，报「Remote host terminated the handshake」。
      */
-    private static java.net.ProxySelector resolveProxy() {
+    private static String resolveProxyAddress() {
         try {
             com.intellij.util.net.HttpConfigurable cfg =
                     com.intellij.util.net.HttpConfigurable.getInstance();
             if (cfg != null && cfg.USE_HTTP_PROXY
                     && cfg.PROXY_HOST != null && !cfg.PROXY_HOST.isBlank()) {
                 int port = cfg.PROXY_PORT > 0 ? cfg.PROXY_PORT : 80;
-                LOG.info("使用 IDEA 代理: " + cfg.PROXY_HOST + ":" + port);
-                return java.net.ProxySelector.of(
-                        new java.net.InetSocketAddress(cfg.PROXY_HOST, port));
+                return cfg.PROXY_HOST.trim() + ":" + port;
             }
         } catch (Throwable ignored) {
             // 探针环境里没有 HttpConfigurable
         }
-        java.net.ProxySelector system = readWindowsSystemProxy();
+        String system = readWindowsSystemProxy();
         if (system != null) {
             return system;
         }
         for (String key : new String[]{"https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"}) {
-            java.net.ProxySelector selector = parseProxyEnv(System.getenv(key));
-            if (selector != null) {
-                LOG.info("使用环境变量代理: " + key);
-                return selector;
+            String addr = normalizeProxyAddress(System.getenv(key));
+            if (addr != null) {
+                return addr;
             }
         }
         return null;
@@ -77,7 +75,7 @@ public final class NovelReaderService {
      * <p>用 JNA（IDEA 自带，原生库在 lib/jna/amd64）；平台自己的 WinRegistry
      * 在 262 已经移除，不能用 {@code reg.exe}（部分企业策略会禁止起子进程）。
      */
-    private static java.net.ProxySelector readWindowsSystemProxy() {
+    private static String readWindowsSystemProxy() {
         try {
             String path = "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
             int enabled = com.sun.jna.platform.win32.Advapi32Util.registryGetIntValue(
@@ -87,26 +85,19 @@ public final class NovelReaderService {
             }
             String server = com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(
                     com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER, path, "ProxyServer");
-            if (server == null || server.isBlank()) {
-                return null;
-            }
-            java.net.ProxySelector selector = parseProxyEnv(server);
-            if (selector != null) {
-                LOG.info("使用 Windows 系统代理: " + server);
-            }
-            return selector;
+            return normalizeProxyAddress(server);
         } catch (Throwable ignored) {
             // 键不存在 / 非 Windows
             return null;
         }
     }
 
-    private static java.net.ProxySelector parseProxyEnv(String raw) {
+    /** 把 "127.0.0.1:7897" / "http://127.0.0.1:7897" / "http=...;https=..." 统一成 host:port */
+    private static String normalizeProxyAddress(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
         String value = raw.trim();
-        // 系统代理可能写成 "http=127.0.0.1:7897;https=127.0.0.1:7897"
         if (value.contains("=")) {
             String picked = null;
             for (String part : value.split(";")) {
@@ -131,7 +122,7 @@ public final class NovelReaderService {
                 return null;
             }
             int port = uri.getPort() > 0 ? uri.getPort() : 80;
-            return java.net.ProxySelector.of(new java.net.InetSocketAddress(host, port));
+            return host + ":" + port;
         } catch (Exception e) {
             return null;
         }

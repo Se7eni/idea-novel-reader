@@ -1,7 +1,7 @@
 <idea-plugin icon="/META-INF/pluginIcon.svg">
     <id>com.github.ideanovel.reader</id>
     <name>Moyu Reader</name>
-    <version>1.0.59</version>
+    <version>1.0.60</version>
     <vendor email="Se7eni@users.noreply.github.com" url="https://github.com/Se7eni/idea-novel-reader">ideanovel</vendor>
 
     <description><![CDATA[
@@ -23,6 +23,7 @@
 
     <change-notes><![CDATA[
     <ul>
+        <li>1.0.60 修复：代理配置改为每次请求动态读取，代理线路失败时自动回退直连重试（国内站走代理偶发握手失败）</li>
         <li>1.0.59 新增重新加载：章节加载失败后可重试（代码弹窗按 R，侧边栏工具栏「重载」按钮）；失败提示会说明怎么恢复</li>
         <li>1.0.58 修复：只开 Clash 系统代理时插件仍拿不到代理（IDEA 里没配手动代理）——现在会读 Windows 注册表的 ProxyEnable/ProxyServer</li>
         <li>1.0.57 修复：境外站点（bqquge 这类）直连被墙导致握手失败——网络请求现在会走 IDEA 的 HTTP Proxy 设置或 https_proxy 环境变量</li>

@@ -38,39 +38,91 @@ public class RemoteNovelSource implements NovelSource {
     private static final Pattern CONTENT_TYPE_CHARSET = Pattern.compile(
             "charset\\s*=\\s*([A-Za-z0-9\\-_]+)", Pattern.CASE_INSENSITIVE);
 
-    private static HttpClient client;
+    private static volatile HttpClient client;
+    private static volatile String clientProxyKey;
+    private static volatile HttpClient directClient;
 
     /**
-     * 宿主注入的代理；null 表示直连。
+     * 宿主注入的代理地址提供者（"host:port"，null 表示直连）。
      *
-     * <p>Java 的 HttpClient 不会自动读系统/IDE 的代理设置，
-     * 不显式设置的话，被墙的站点（bqquge 这类境外站）会一直握手失败。
+     * <p>每次请求都重新问一次：用户在 IDEA / Clash 里开关代理后不用重启插件，
+     * 也不会因为启动时记下一个已经失效的代理而一直连不上。
      */
-    private static volatile java.net.ProxySelector proxySelector;
+    private static volatile java.util.function.Supplier<String> proxyAddressSupplier;
 
-    /** 由 NovelReaderService 在启动时注入；探针不注入，保持直连 */
-    public static void setProxy(java.net.ProxySelector selector) {
-        proxySelector = selector;
+    /** 由 NovelReaderService 注入；探针不注入，保持直连 */
+    public static void setProxyAddressSupplier(java.util.function.Supplier<String> supplier) {
+        proxyAddressSupplier = supplier;
         synchronized (RemoteNovelSource.class) {
-            client = null;   // 让下次请求用新的代理重建连接池
+            client = null;
+            clientProxyKey = null;
         }
     }
 
-    private static synchronized HttpClient http() {
-        if (client == null) {
-            HttpClient.Builder builder = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofSeconds(8))
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    // 强制 HTTP/1.1：默认走 HTTP/2 时要做 ALPN 协商，
-                    // 不少小说站的服务器不支持，直接掐断连接，
-                    // 报出来就是「Remote host terminated the handshake」
-                    .version(HttpClient.Version.HTTP_1_1);
-            if (proxySelector != null) {
-                builder.proxy(proxySelector);
+    private static String currentProxyAddress() {
+        java.util.function.Supplier<String> supplier = proxyAddressSupplier;
+        if (supplier == null) {
+            return null;
+        }
+        try {
+            String addr = supplier.get();
+            return (addr == null || addr.isBlank()) ? null : addr.trim();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** 当前配置对应的客户端（配了代理就走代理，否则直连） */
+    private static HttpClient http() {
+        String key = currentProxyAddress();
+        synchronized (RemoteNovelSource.class) {
+            if (client != null && java.util.Objects.equals(clientProxyKey, key)) {
+                return client;
+            }
+            HttpClient.Builder builder = baseBuilder();
+            if (key != null) {
+                builder.proxy(java.net.ProxySelector.of(parseProxyAddress(key)));
             }
             client = builder.build();
+            clientProxyKey = key;
+            return client;
         }
-        return client;
+    }
+
+    /** 不走代理的客户端：代理线路失败时的兜底（国内站走代理反而常被掐） */
+    private static HttpClient directHttp() {
+        if (directClient == null) {
+            synchronized (RemoteNovelSource.class) {
+                if (directClient == null) {
+                    directClient = baseBuilder().build();
+                }
+            }
+        }
+        return directClient;
+    }
+
+    private static HttpClient.Builder baseBuilder() {
+        return HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(8))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                // 强制 HTTP/1.1：默认走 HTTP/2 时要做 ALPN 协商，
+                // 不少小说站的服务器不支持，直接掐断连接，
+                // 报出来就是「Remote host terminated the handshake」
+                .version(HttpClient.Version.HTTP_1_1);
+    }
+
+    private static java.net.InetSocketAddress parseProxyAddress(String key) {
+        int idx = key.lastIndexOf(':');
+        if (idx <= 0) {
+            return new java.net.InetSocketAddress(key, 80);
+        }
+        String host = key.substring(0, idx);
+        int port = 80;
+        try {
+            port = Integer.parseInt(key.substring(idx + 1));
+        } catch (NumberFormatException ignored) {
+        }
+        return new java.net.InetSocketAddress(host, port <= 0 ? 80 : port);
     }
 
     @Override
@@ -193,22 +245,45 @@ public class RemoteNovelSource implements NovelSource {
     }
 
     /**
-     * 带一次重试的抓取。
+     * 带重试和直连兜底的抓取。
      *
      * <p>小说站常见两类偶发故障：TLS 握手阶段直接断连
      * （「Remote host terminated the handshake」）、或者超时。
-     * 重试一次通常就过了，只在真失败时多等 300ms。
+     * 先按当前配置试两次；如果配了代理但失败，再改直连试两次——速读谷这类国内站
+     * 走代理有时反而会被上游掐断，而直连是通的。
      */
     private String fetch(String url) throws Exception {
-        try {
-            return fetchOnce(url);
-        } catch (java.io.IOException first) {
-            Thread.sleep(300);
-            return fetchOnce(url);
+        Exception last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                return fetchOnce(http(), url);
+            } catch (java.io.IOException e) {
+                last = e;
+                synchronized (RemoteNovelSource.class) {
+                    client = null;
+                    clientProxyKey = null;
+                }
+                if (attempt == 0) {
+                    Thread.sleep(300);
+                }
+            }
         }
+        if (currentProxyAddress() != null) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    return fetchOnce(directHttp(), url);
+                } catch (java.io.IOException e) {
+                    last = e;
+                    if (attempt == 0) {
+                        Thread.sleep(300);
+                    }
+                }
+            }
+        }
+        throw last == null ? new java.io.IOException("请求失败：" + url) : last;
     }
 
-    private String fetchOnce(String url) throws Exception {
+    private String fetchOnce(HttpClient client, String url) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(12))
                 .header("User-Agent",
@@ -218,7 +293,7 @@ public class RemoteNovelSource implements NovelSource {
                 .GET()
                 .build();
 
-        HttpResponse<byte[]> response = http().send(request, HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
         int status = response.statusCode();
         if (status >= 400) {
             throw new java.io.IOException("请求失败，HTTP " + status + "：" + url);
